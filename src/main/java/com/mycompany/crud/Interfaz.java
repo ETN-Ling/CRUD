@@ -12,12 +12,23 @@ import java.util.*;
 
 public class Interfaz extends Application {
 
+    private static InterfazAux aux;
+
     private BorderPane root;
     private VBox menuBox;
     private StackPane contentPane;
 
+    public static void setInterfazAux(InterfazAux aux) {
+        Interfaz.aux = aux;
+    }
+
+
     @Override
     public void start(Stage primaryStage) {
+        if (aux == null) {
+            throw new IllegalStateException("AgendaService no inicializado");
+        }
+
         root = new BorderPane();
         contentPane = new StackPane();
         root.setCenter(contentPane);
@@ -51,7 +62,9 @@ public class Interfaz extends Application {
         menuBox.getChildren().addAll(lbl, btnListar, btnInsertar, btnEliminar, btnModificar, btnSalir);
         root.setLeft(menuBox);
     }
-    // ------------------- FORMULARIOS -------------------
+
+    // ----------- FORMULARIOS ------------
+
     private void mostrarListar() {
         VBox box = new VBox(10);
         box.setPadding(new Insets(20));
@@ -78,7 +91,7 @@ public class Interfaz extends Application {
 
         table.getColumns().addAll(colId, colNombre, colDireccion, colTelefonos);
 
-        List<Persona> personas = AgendaDB.obtenerPersonas();
+        List<Persona> personas = aux.obtenerPersonas();
         table.getItems().addAll(personas);
 
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
@@ -117,7 +130,7 @@ public class Interfaz extends Application {
             }
 
             List<String> direcciones = new ArrayList<>();
-            for (javafx.scene.Node node : direccionesBox.getChildren()) {
+            for (Node node : direccionesBox.getChildren()) {
                 if (node instanceof TextField) {
                     String dir = ((TextField) node).getText().trim();
                     if (!dir.isEmpty()) direcciones.add(dir);
@@ -125,7 +138,7 @@ public class Interfaz extends Application {
             }
 
             List<String> telefonos = new ArrayList<>();
-            for (javafx.scene.Node node : telefonosBox.getChildren()) {
+            for (Node node : telefonosBox.getChildren()) {
                 if (node instanceof TextField) {
                     String tel = ((TextField) node).getText().trim();
                     if (!tel.isEmpty()) telefonos.add(tel);
@@ -142,21 +155,20 @@ public class Interfaz extends Application {
                 return;
             }
 
-            AgendaDB.insertarPersona(nombre, direcciones, telefonos);
+            aux.insertarPersona(nombre, direcciones, telefonos);
             mostrarAlerta("Éxito", "Persona insertada correctamente.");
             contentPane.getChildren().clear();
         });
+
         Button btnCancelar = new Button("Cancelar");
-        btnCancelar.setOnAction(e -> {
-        contentPane.getChildren().clear();
-        });
-        
+        btnCancelar.setOnAction(e -> contentPane.getChildren().clear());
+
         box.getChildren().addAll(
-                titulo,
-                new Label("Nombre:"), txtNombre,
-                new Label("Direcciones:"), direccionesBox, btnAgregarDir,
-                new Label("Teléfonos:"), telefonosBox, btnAgregarTel,
-                new HBox(10, btnGuardar, btnCancelar)
+            titulo,
+            new Label("Nombre:"), txtNombre,
+            new Label("Direcciones:"), direccionesBox, btnAgregarDir,
+            new Label("Teléfonos:"), telefonosBox, btnAgregarTel,
+            new HBox(10, btnGuardar, btnCancelar)
         );
 
         contentPane.getChildren().setAll(box);
@@ -170,7 +182,7 @@ public class Interfaz extends Application {
         Label titulo = new Label("Eliminar persona");
         TextField txtId = new TextField();
         txtId.setPromptText("ID de la persona a eliminar");
-    
+
         Button btnEliminar = new Button("Eliminar");
         btnEliminar.setStyle("-fx-background-color: red; -fx-text-fill: white;");
 
@@ -191,10 +203,10 @@ public class Interfaz extends Application {
 
                 Optional<ButtonType> result = confirm.showAndWait();
                 if (result.isPresent() && result.get() == ButtonType.OK) {
-                    boolean eliminada = AgendaDB.eliminarPersona(id);
+                    boolean eliminada = aux.eliminarPersona(id);
                     if (eliminada) {
                         mostrarAlerta("Éxito", "Persona eliminada correctamente.");
-                        contentPane.getChildren().clear(); // Limpiar panel
+                        contentPane.getChildren().clear();
                     } else {
                         mostrarAlerta("No encontrado", "No existe persona con ese ID.");
                     }
@@ -230,131 +242,135 @@ public class Interfaz extends Application {
         opciones.setDisable(true);
 
         btnVerificar.setOnAction(e -> {
-    String input = txtId.getText().trim();
-    if (input.isEmpty()) {
-        mostrarAlerta("Error", "Debe ingresar un ID.");
-        return;
-    }
-
-    int id;
-    try {
-        id = Integer.parseInt(input);
-    } catch (NumberFormatException ex) {
-        mostrarAlerta("Error", "El ID debe ser un número válido.");
-        return;
-    }
-
-    Persona persona = AgendaDB.obtenerPersona(id);
-    if (persona == null) {
-        mostrarAlerta("No encontrado", "No existe persona con ID " + id);
-        opciones.setDisable(true);
-        return;
-    }
-
-    opciones.setDisable(false);
-
-    btnDatos.setOnAction(ev -> {
-        VBox form = new VBox(10);
-        form.setPadding(new Insets(20));
-        form.setAlignment(Pos.CENTER);
-
-        Label currentName = new Label("Nombre actual: " + persona.getNombre());
-        TextField newName = new TextField();
-        newName.setPromptText("Nombre nuevo");
-
-        Label currentDir = new Label("Dirección actual: " + persona.getDireccion());
-        VBox newDirsBox = new VBox(5);
-        agregarCampoDireccion(newDirsBox);
-        Button btnAddDir = new Button("Agregar dirección");
-        btnAddDir.setOnAction(e2 -> agregarCampoDireccion(newDirsBox));
-
-        Button btnSave = new Button("Guardar cambios");
-        btnSave.setOnAction(e2 -> {
-            String nombreNuevo = newName.getText().trim();
-            List<String> direccionesNuevas = new ArrayList<>();
-            for (Node node : newDirsBox.getChildren()) {
-                if (node instanceof TextField) {
-                    String dir = ((TextField) node).getText().trim();
-                    if (!dir.isEmpty()) direccionesNuevas.add(dir);
-                }
-            }
-
-            if (nombreNuevo.isEmpty() && direccionesNuevas.isEmpty()) {
-                mostrarAlerta("Error", "Debe ingresar nombre o dirección(s) nuevas.");
+            String input = txtId.getText().trim();
+            if (input.isEmpty()) {
+                mostrarAlerta("Error", "Debe ingresar un ID.");
                 return;
             }
 
-            String nombreFinal = nombreNuevo.isEmpty() ? persona.getNombre() : nombreNuevo;
-            String dirFinal = direccionesNuevas.isEmpty() ? persona.getDireccion() : String.join(", ", direccionesNuevas);
-
-            AgendaDB.modificarDatosPersona(id, nombreFinal, dirFinal);
-            mostrarAlerta("Éxito", "Datos de persona actualizados.");
-            contentPane.getChildren().clear();
-        });
-
-        form.getChildren().addAll(
-            new Label("Modificar datos personales"),
-            currentName, newName,
-            new Label("Dirección(es) nueva(s):"), newDirsBox, btnAddDir,
-            btnSave
-        );
-        contentPane.getChildren().setAll(form);
-    });
-
-    btnTelefonos.setOnAction(ev -> {
-        VBox formTel = new VBox(10);
-        formTel.setPadding(new Insets(20));
-        formTel.setAlignment(Pos.CENTER);
-
-        Label currentTel = new Label("Teléfonos actuales: " + String.join(", ", persona.getTelefonos()));
-        VBox newTelBox = new VBox(5);
-        agregarCampoTelefono(newTelBox);
-        Button btnAddTel = new Button("Agregar teléfono");
-        btnAddTel.setOnAction(e2 -> agregarCampoTelefono(newTelBox));
-
-        Button btnSaveTel = new Button("Guardar teléfonos");
-        btnSaveTel.setOnAction(e2 -> {
-            List<String> nuevosTel = new ArrayList<>();
-            for (Node node : newTelBox.getChildren()) {
-                if (node instanceof TextField) {
-                    String tel = ((TextField) node).getText().trim();
-                    if (!tel.isEmpty()) nuevosTel.add(tel);
-                }
-            }
-            if (nuevosTel.isEmpty()) {
-                mostrarAlerta("Error", "Debe ingresar al menos un teléfono nuevo.");
+            int id;
+            try {
+                id = Integer.parseInt(input);
+            } catch (NumberFormatException ex) {
+                mostrarAlerta("Error", "El ID debe ser un número válido.");
                 return;
             }
-            AgendaDB.modificarTelefonos(id, nuevosTel);
-            mostrarAlerta("Éxito", "Teléfonos actualizados.");
-            contentPane.getChildren().clear();
+
+            Persona persona = aux.obtenerPersona(id);
+            if (persona == null) {
+                mostrarAlerta("No encontrado", "No existe persona con ID " + id);
+                opciones.setDisable(true);
+                return;
+            }
+
+            opciones.setDisable(false);
+
+            btnDatos.setOnAction(ev -> {
+                VBox form = new VBox(10);
+                form.setPadding(new Insets(20));
+                form.setAlignment(Pos.CENTER);
+
+                Label currentName = new Label("Nombre actual: " + persona.getNombre());
+                TextField newName = new TextField();
+                newName.setPromptText("Nombre nuevo");
+
+                Label currentDir = new Label("Dirección actual: " + persona.getDireccion());
+                VBox newDirsBox = new VBox(5);
+                agregarCampoDireccion(newDirsBox);
+                Button btnAddDir = new Button("Agregar dirección");
+                btnAddDir.setOnAction(e2 -> agregarCampoDireccion(newDirsBox));
+
+                Button btnSave = new Button("Guardar cambios");
+                btnSave.setOnAction(e2 -> {
+                    String nombreNuevo = newName.getText().trim();
+                    List<String> direccionesNuevas = new ArrayList<>();
+                    for (Node node : newDirsBox.getChildren()) {
+                        if (node instanceof TextField) {
+                            String dir = ((TextField) node).getText().trim();
+                            if (!dir.isEmpty()) direccionesNuevas.add(dir);
+                        }
+                    }
+
+                    if (nombreNuevo.isEmpty() && direccionesNuevas.isEmpty()) {
+                        mostrarAlerta("Error", "Debe ingresar nombre o dirección(s) nuevas.");
+                        return;
+                    }
+
+                    String nombreFinal = nombreNuevo.isEmpty() ? persona.getNombre() : nombreNuevo;
+                    String dirFinal = direccionesNuevas.isEmpty() ? persona.getDireccion() : String.join(", ", direccionesNuevas);
+
+                    aux.modificarDatosPersona(id, nombreFinal, dirFinal);
+                    mostrarAlerta("Éxito", "Datos de persona actualizados.");
+                    contentPane.getChildren().clear();
+                });
+
+                form.getChildren().addAll(
+                    new Label("Modificar datos personales"),
+                    currentName, newName,
+                    new Label("Dirección(es) nueva(s):"), newDirsBox, btnAddDir,
+                    btnSave
+                );
+                contentPane.getChildren().setAll(form);
+            });
+
+            btnTelefonos.setOnAction(ev -> {
+                VBox formTel = new VBox(10);
+                formTel.setPadding(new Insets(20));
+                formTel.setAlignment(Pos.CENTER);
+
+                Label currentTel = new Label("Teléfonos actuales: " + String.join(", ", persona.getTelefonos()));
+                VBox newTelBox = new VBox(5);
+                agregarCampoTelefono(newTelBox);
+                Button btnAddTel = new Button("Agregar teléfono");
+                btnAddTel.setOnAction(e2 -> agregarCampoTelefono(newTelBox));
+
+                Button btnSaveTel = new Button("Guardar cambios");
+                btnSaveTel.setOnAction(e2 -> {
+                    List<String> telefonosNuevos = new ArrayList<>();
+                    for (Node node : newTelBox.getChildren()) {
+                        if (node instanceof TextField) {
+                            String tel = ((TextField) node).getText().trim();
+                            if (!tel.isEmpty()) telefonosNuevos.add(tel);
+                        }
+                    }
+
+                    if (telefonosNuevos.isEmpty()) {
+                        mostrarAlerta("Error", "Debe ingresar al menos un teléfono.");
+                        return;
+                    }
+
+                    aux.modificarTelefonos(id, telefonosNuevos);
+                    mostrarAlerta("Éxito", "Teléfonos actualizados.");
+                    contentPane.getChildren().clear();
+                });
+
+                formTel.getChildren().addAll(
+                    new Label("Modificar teléfonos"),
+                    currentTel,
+                    newTelBox, btnAddTel,
+                    btnSaveTel
+                );
+
+                contentPane.getChildren().setAll(formTel);
+            });
         });
 
-        formTel.getChildren().addAll(
-            new Label("Modificar teléfonos"),
-            currentTel,
-            newTelBox, btnAddTel,
-            btnSaveTel
-        );
-        contentPane.getChildren().setAll(formTel);
-    });
-});
-
-        box.getChildren().addAll(titulo, new Label("ID de la persona:"), txtId, btnVerificar,
-                new Label("¿Qué desea modificar?"), opciones);
+        box.getChildren().addAll(titulo, txtId, btnVerificar, opciones);
         contentPane.getChildren().setAll(box);
     }
 
-    private void agregarCampoDireccion(VBox direccionesBox) {
-        TextField campo = new TextField();
-        campo.setPromptText("Dirección");
-        direccionesBox.getChildren().add(campo);
+    // ----------- MÉTODOS AUXILIARES ------------
+
+    private void agregarCampoDireccion(VBox box) {
+        TextField direccion = new TextField();
+        direccion.setPromptText("Dirección");
+        box.getChildren().add(direccion);
     }
 
-    private void agregarCampoTelefono(VBox telefonosBox) {
-        TextField campo = new TextField();
-        campo.setPromptText("Teléfono");
-        telefonosBox.getChildren().add(campo);
+    private void agregarCampoTelefono(VBox box) {
+        TextField telefono = new TextField();
+        telefono.setPromptText("Teléfono");
+        box.getChildren().add(telefono);
     }
 
     private void mostrarAlerta(String titulo, String mensaje) {
@@ -364,8 +380,9 @@ public class Interfaz extends Application {
         alert.setContentText(mensaje);
         alert.showAndWait();
     }
-
+    
     public static void main(String[] args) {
+        setInterfazAux(new CRUDMétodos(new AgendaDB())); // Inyectamos la implementación concreta
         launch(args);
     }
 }
